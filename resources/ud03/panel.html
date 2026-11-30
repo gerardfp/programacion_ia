@@ -1,0 +1,36 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proveedor · Cerámicas Benigasló</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#233631;font:16px/1.5 "DM Sans",system-ui,sans-serif}header{background:#173d35;color:white;padding:20px max(4vw,18px);display:flex;align-items:center;justify-content:space-between;gap:12px}header strong{font-size:20px}#estado{font-size:14px}main{max-width:1240px;margin:26px auto;padding:0 18px;display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,1fr);gap:18px}section{background:white;border:1px solid #d5dcd6;border-radius:12px;padding:20px;min-width:0}h1,h2{font-size:21px;margin:0 0 12px}h1{font-size:23px}select,input,button{font:inherit;padding:8px;border:1px solid #b7c5bd;border-radius:6px}button{background:#205e4f;color:white;cursor:pointer}button:hover{background:#19483d}form{display:flex;gap:8px}input{min-width:0;flex:1}#chat{background:#f2f3ed;padding:10px;min-height:200px;max-height:440px;overflow:auto;margin:12px 0;border-radius:8px}.burbuja{background:white;margin:8px 20% 8px 0;border-radius:10px;padding:10px;overflow-wrap:anywhere;white-space:pre-wrap}.cliente{background:#d7efdc;margin:8px 0 8px 20%}small{display:block;color:#50645b}article{border-top:1px solid #ddd;padding:10px 0}.vacio{color:#606e67}#error{color:#8b321f}ol{padding-left:22px}@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+<header><strong>Cerámicas Benigasló · Proveedor</strong><span id="estado" role="status">Conectando…</span></header>
+<main><section><h1>Mensajería</h1><label>Ver como <select id="persona"></select></label>
+<div id="chat"></div><form id="respuesta"><input aria-label="Mensaje del cliente" placeholder="Escribe como cliente…" maxlength="2000" required><button>Responder</button></form></section>
+<div><section><h2>Cotizaciones</h2><div id="cotizaciones"></div></section><section style="margin-top:16px"><h2>Envíos</h2><div id="envios"></div></section></div>
+<p id="error" role="alert"></p></main>
+<script>
+const el=id=>document.getElementById(id), persona=el("persona");
+let datos;
+const euros=n=>new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR"}).format(n/100);
+const fecha=s=>new Date(s).toLocaleString("es-ES");
+function nodo(tag,texto,clase){const n=document.createElement(tag);n.textContent=texto;if(clase)n.className=clase;return n}
+function lista(id,items,vacio,pintar){const caja=el(id);caja.replaceChildren();if(!items.length)caja.append(nodo("p",vacio,"vacio"));items.forEach(x=>caja.append(pintar(x)))}
+function pintar(){
+ if(!persona.options.length)Object.entries(datos.contactos).forEach(([id,n])=>persona.add(new Option(n,id)));
+ lista("chat",datos.mensajes.filter(m=>m.contacto===persona.value),"Todavía no hay mensajes.",m=>{
+ const b=nodo("div",m.texto,"burbuja "+m.sentido);b.append(nodo("small",(m.sentido==="empresa"?"Empresa":datos.contactos[m.contacto])+" · "+fecha(m.fecha)));return b});
+ lista("cotizaciones",[...datos.cotizaciones].reverse(),"Todavía no hay cotizaciones.",c=>{
+ const a=nodo("article","");a.append(nodo("strong","COT-"+c.id+" · "+euros(c.centimos)),nodo("div","CP "+c.cp+" · "+c.kg+" kg · "+c.dias+" días"),nodo("small","Válida hasta "+fecha(c.caduca)));return a});
+ lista("envios",[...datos.envios].reverse(),"Todavía no hay envíos reservados.",e=>{
+ const a=nodo("article","");a.append(nodo("strong","ENV-"+e.id+" · "+e.estado),nodo("small","Cotización COT-"+e.cotizacion));const h=nodo("ol","");
+ datos.historial.filter(x=>x.envio===e.id).forEach(x=>h.append(nodo("li",x.estado+" · "+fecha(x.fecha))));a.append(h);
+ const etiqueta={"Pendiente de recogida":"Registrar recogida","Recogido":"Iniciar reparto","En reparto":"Registrar entrega"}[e.estado];
+ if(etiqueta){const b=nodo("button",etiqueta);b.onclick=()=>enviar("/panel/avanzar",{envio:e.id,esperado:e.estado});a.append(b)}return a});
+}
+async function enviar(url,body){try{const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw Error((await r.json()).detalle||"Petición rechazada");el("error").textContent="";return true}catch(e){el("error").textContent=e.message;return false}}
+persona.onchange=pintar;
+el("respuesta").onsubmit=async e=>{e.preventDefault();const i=e.target.querySelector("input");if(await enviar("/panel/responder",{contacto:persona.value,texto:i.value}))i.value=""};
+const eventos=new EventSource("/eventos");
+eventos.onmessage=e=>{datos=JSON.parse(e.data);pintar();el("estado").textContent="● En directo"};
+eventos.onerror=()=>el("estado").textContent="Reconectando…";
+</script></html>

@@ -1,0 +1,20 @@
+services:
+  proveedor:
+    build: .
+    ports: ["127.0.0.1:8033:8000"]
+    environment:
+      PROVEEDOR_DB: /data/proveedor.db
+    volumes: ["actividad:/data"]
+  catalogo:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ceramica
+      POSTGRES_USER: aula
+      POSTGRES_PASSWORD: aula
+    ports: ["127.0.0.1:5433:5432"]
+    volumes:
+      - catalogo:/var/lib/postgresql/data
+      - ./catalogo.sql:/docker-entrypoint-initdb.d/catalogo.sql:ro
+volumes:
+  actividad: {}
+  catalogo: {}
